@@ -148,6 +148,8 @@ CI 使用 npm 的 Trusted Publishing：GitHub Actions 用 OIDC 向 npm 證明身
 
 設定方式：npmjs.com 的套件頁 **Settings → Trusted Publisher** 選 GitHub Actions，填入 `IvanaGyro`、`joplin-plugin-pangu`、workflow `build.yml`（環境名稱留空）。新建立的設定要在 **2 天內**成功發布一次，否則會失效，要刪掉重建；所以最好在要發布新版本前再設定。
 
+這個 repo 的 commit ID 是 SHA-256（64 碼）。in-toto 規範、Sigstore（Fulcio）、npm CLI 和 `npm audit signatures` 都接受，但 npm registry 伺服器端是否接受還沒實測過；如果發布因為 provenance 失敗，CI 會改用 `--provenance=false` 重新發布，並在執行紀錄留下警告。
+
 第一版（0.1.0）是用一次性的 token 發布的，因為套件要先存在才能設定 Trusted Publisher。之後不需要 token：可以刪除 GitHub 的 `NPM_TOKEN` secret、撤銷那個 token，並在套件設定把 Publishing access 改成「Require two-factor authentication and disallow tokens」。
 
 ### 發布新版本

@@ -140,7 +140,22 @@ jobs:
         run: |
           npm install -g npm@^11.5.1
           npm ci
-          npm publish --access public
+          # Trusted Publishing turns on provenance. This repository uses SHA-256
+          # commit IDs (64 hex digits): in-toto, Fulcio and the npm CLI accept
+          # them, but whether the npm registry does is untested. If the publish
+          # fails because of the provenance, publish without it (and say so).
+          set +e
+          npm publish --access public 2>&1 | tee publish.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            if grep -qiE 'provenance|attestation|sigstore|fulcio|rekor|gitCommit' publish.log; then
+              echo "::warning::Publishing with provenance failed (see above); publishing without provenance."
+              npm publish --access public --provenance=false
+            else
+              exit "$status"
+            fi
+          fi
 
       - name: Create the GitHub release
         if: steps.check.outputs.release == 'true'
