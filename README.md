@@ -1,9 +1,11 @@
 # Joplin Plugin：盤古之白 Pangu Spacing
 
+[English](#english)
+
 在中文與英文、數字之間加上空白（盤古之白）。提供兩個功能：
 
 1. **預覽區顯示（不改筆記）**：在 Markdown 轉 HTML 的過程中處理，只影響預覽區。
-2. **一鍵寫入筆記**：按下按鈕後把空白實際寫進筆記，有確認視窗，並可以復原上一步。
+2. **一鍵寫入筆記**：按下按鈕後把空白實際寫進筆記，有確認視窗，並可以用 Joplin 原生的 Ctrl+Z 復原。
 
 ## 功能一：預覽區顯示
 
@@ -61,20 +63,16 @@ Chromium 目前只實作了 `text-autospace` 的 `normal` 和 `no-autospace`。`
 
 ## 功能二：一鍵寫入筆記
 
-- 編輯器工具列按鈕：「盤古之白：替目前筆記加入空白」、「盤古之白：復原上一步」
-- 選單「工具 → 盤古之白」，快捷鍵：
-  - 套用：`Ctrl+Alt+P`（macOS：`Cmd+Option+P`）
-  - 復原：`Ctrl+Alt+Shift+P`（macOS：`Cmd+Option+Shift+P`）
-  - 可以在「設定 → 鍵盤快捷鍵」修改
+- 編輯器工具列按鈕：「盤古之白：替目前筆記加入空白」
+- 選單「工具 → 盤古之白：替目前筆記加入空白」，快捷鍵 `Ctrl+Alt+P`（macOS：`Cmd+Option+P`），可以在「設定 → 鍵盤快捷鍵」修改
 
 流程：
 
 1. 按下按鈕後計算結果。如果筆記已經不需要修改，就只顯示提示。
-2. 顯示**確認視窗**，列出會修改幾處。按「確定」才會寫入（可在設定中關閉確認視窗）。
-3. 寫入：
-   - 使用 Markdown 編輯器時，透過編輯器以**單一步驟**修改，游標位置不變，可以直接按 `Ctrl+Z` / `Cmd+Z` 撤銷（`Ctrl+Y` 重做）。
-   - 其他情況（Rich Text 編輯器等）則透過 Joplin Data API 寫入筆記。
-4. **復原上一步**：按「盤古之白：復原上一步」可回到套用前的內容，每則筆記都可以連續復原多次。如果套用後又修改過筆記，會先詢問，因為復原會捨棄之後的修改。復原紀錄只存在記憶體中，重新啟動 Joplin 後就沒有了，這時可以改用 Joplin 的「筆記歷史」。
+2. 顯示**確認視窗**，列出會修改幾處。按「確定」才會寫入。可以在設定中關閉確認視窗，但不在 Markdown 編輯器中時一律會詢問。
+3. 寫入並復原：
+   - **Markdown 編輯器**：透過編輯器以**單一步驟**修改，游標位置不變。要復原就用 Joplin 原生的 `Ctrl+Z` / `Cmd+Z`（`Ctrl+Y` 重做），一次就能整個撤銷。
+   - **其他情況**（Rich Text 編輯器等）：透過 Joplin Data API 寫入，**無法用 Ctrl+Z 復原**，只能從「筆記歷史」找回舊內容。確認視窗會先提醒，建議切換到 Markdown 編輯器再執行。
 
 ### 哪些內容不會被修改
 
@@ -108,6 +106,42 @@ ORACLE_DOCS=20000 ORACLE_SEED=7 npm test
 
 開發過程中，這套測試找出並修正了：`_` 的單字內規則、CommonMark 的 rule of 3 與分段使用 delimiter、連結不可包含連結、HTML 區塊、清單內的縮排程式碼、GFM 網址的範圍、pangu 在未配對的 `*` 旁插入空白而產生清單等問題。目前以 10 個 seed、共 10 萬份隨機文件測試，只剩一種已知、刻意保留的差異：網址緊接在未閉合的 `[` 後面時（例如 `[http://e*測*`），GFM 不會把它當成網址，但本外掛仍然把像網址的文字整段保護起來，不做修改。
 
+## 下載測試版
+
+每次 push 或 PR，GitHub Actions（`.github/workflows/build.yml`）都會跑測試並建置 `.jpl`：
+
+1. 到 repo 的 **Actions** 分頁，點進該次的「Build」執行紀錄。
+2. 在頁面下方的 **Artifacts** 下載 `joplin-plugin-pangu-<commit>`，這是一個 zip 檔，解壓縮後就是 `.jpl`。
+3. 在 Joplin 的「設定 → 外掛 → 齒輪 → 從檔案安裝」選這個 `.jpl` 檔。
+
+## 發布
+
+把外掛發布到 npm，Joplin 官方外掛庫每 30 分鐘會自動收錄（條件：`package.json` 的名稱以 `joplin-plugin-` 開頭、keywords 包含 `joplin-plugin`、`publish/` 裡有 `.jpl` 和 `.json`，這些都已經設定好）。
+
+1. 更新版本號（會同時修改 `package.json` 和 `src/manifest.json`）：
+
+   ```bash
+   npm run updateVersion
+   ```
+
+2. Commit 後打上相同版本號的 tag（例如 `v1.0.1`），推送到 GitHub。CI 會確認 tag 和版本號一致，並建立附有 `.jpl` 的 GitHub Release：
+
+   ```bash
+   git tag v1.0.1
+   ```
+
+   ```bash
+   git push origin main v1.0.1
+   ```
+
+3. 發布到 npm（`prepare` 腳本會自動重新建置 `publish/`）：
+
+   ```bash
+   npm publish
+   ```
+
+外掛 ID（`io.github.ivanagyro.joplin-plugin-pangu`）發布後不能修改。manifest 裡的圖示（`assets/`）會從 GitHub 的預設分支讀取，所以要合併到 `main` 後才會顯示在外掛網站上。
+
 ## 開發
 
 ```bash
@@ -126,13 +160,29 @@ npm run dist
 
 程式結構：
 
-- `src/index.ts`：設定、指令、工具列按鈕、確認視窗、復原紀錄
+- `src/index.ts`：設定、指令、工具列按鈕、確認視窗
 - `src/contentScripts/markdownIt.ts`：預覽區處理（CSS 或 pangu.js）
 - `src/contentScripts/codeMirror.ts`：讓外掛讀寫 Markdown 編輯器內容（單一 transaction，可 Ctrl+Z）
 - `src/lib/markdownSpacing.ts`：認得 Markdown 語法的寫入邏輯
-- `src/lib/tokenSpacing.ts`：處理 markdown-it token 的預覽邏輯
+- `src/lib/tokenSpacing.ts`：處理 markdown-it token 的預覽邏輯（含 `replace` 模擬）
+- `src/lib/eastAsianSpacing.ts`、`eastAsianSpacingData.ts`：UTR #59 字元分類（和 Chromium 相同）
 - `src/lib/spacingCore.ts`：共用的 pangu 與語法邊界處理
 - `src/lib/textDiff.ts`：計算最小差異，讓游標位置不變
 - `test/oracle.ts`、`test/remarkOracle.test.ts`：以 remark 為基準驗證剖析器
 
 外掛骨架使用 [generator-joplin](https://github.com/laurent22/joplin/tree/dev/packages/generator-joplin)，說明見 `GENERATOR_DOC.md`。
+
+---
+
+## English
+
+Adds spaces between CJK (Chinese, Japanese, Korean) and Latin letters / digits, a.k.a. "pangu spacing".
+
+**Viewer (does not modify notes).** Settings → Pangu Spacing → *Viewer display*:
+
+- **CSS `text-autospace`** (default): the browser inserts a narrow (1/8 em) gap. Choose `normal`, or `replace`, which removes existing spaces where the gap is inserted. Chromium does not implement `replace` yet, so the plugin emulates it, using the same UTR #59 character classes as Chromium. The viewer's blocks get the same `lang` as the Markdown editor (Joplin's UI language) so both show the same spacing.
+- **pangu.js**: spaces are inserted into the displayed text.
+
+**Write into the note.** The editor toolbar button (or *Tools → 盤古之白：替目前筆記加入空白*, `Ctrl+Alt+P`; the UI is in Traditional Chinese) adds the spaces to the note after a confirmation dialog. In the Markdown editor the change is a single edit, so Joplin's own undo (`Ctrl+Z`) reverts it. The Markdown syntax is respected: code, URLs, link destinations, math, HTML and front matter are never touched, and spaces go outside of emphasis and links (`中文**bold**` → `中文 **bold**`). The parser is validated against remark (unified + remark-parse, remark-gfm, remark-math) on hand-written cases and thousands of random documents.
+
+Build: `npm install`, `npm test`, `npm run dist` (creates `publish/*.jpl`). CI builds a downloadable `.jpl` for every push.

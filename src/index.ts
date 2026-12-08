@@ -11,18 +11,9 @@ const GET_TEXT_COMMAND = 'panguSpacing.getText';
 const SET_TEXT_COMMAND = 'panguSpacing.setText';
 
 const APPLY_COMMAND = 'panguSpacing.applyToNote';
-const UNDO_COMMAND = 'panguSpacing.undo';
 
-const MAX_UNDO_ENTRIES = 30;
 const MARKUP_LANGUAGE_HTML = 2;
 
-interface UndoEntry {
-	noteId: string;
-	before: string;
-	after: string;
-}
-
-const undoStack: UndoEntry[] = [];
 
 /* ------------------------------------------------------------------------ */
 /* Reading / writing the note                                               */
@@ -63,7 +54,7 @@ async function readNote(note: NoteRef): Promise<{ text: string; fromEditor: bool
 
 /**
  * Replaces the note text. Through the Markdown editor when possible, as one
- * transaction, so that Ctrl+Z / Ctrl+Y in the editor also work.
+ * transaction, so that the editor's own undo / redo (Ctrl+Z / Ctrl+Y) works.
  */
 async function writeNote(note: NoteRef, expected: string, newText: string, viaEditor: boolean): Promise<void> {
 	if (viaEditor) {
@@ -115,15 +106,22 @@ async function applyToCurrentNote() {
 
 	const changeCount = diffText(text, newText).length;
 
-	if (await joplin.settings.value('confirmBeforeApply')) {
+	// Outside of the Markdown editor the change cannot be undone with Ctrl+Z, so
+	// always ask in that case, even when confirmation is turned off.
+	if (!fromEditor || await joplin.settings.value('confirmBeforeApply')) {
 		const ok = await confirm([
 			`要在筆記「${note.title}」中加入盤古之白嗎？`,
 			'',
 			`將修改 ${changeCount} 處（在中文與英文、數字之間插入空白）。`,
 			'程式碼、網址、連結位址與 Markdown 語法不會被修改。',
 			'',
-			'套用後可以用「盤古之白：復原上一步」還原',
-			fromEditor ? '（在 Markdown 編輯器中也可以直接按 Ctrl+Z / Cmd+Z）。' : '。',
+			...(fromEditor
+				? ['套用後可以按 Ctrl+Z（macOS：Cmd+Z）復原。']
+				: [
+					'⚠ 目前不是在 Markdown 編輯器中，套用後無法用 Ctrl+Z 復原，',
+					'只能透過「筆記歷史」找回舊內容。',
+					'建議先切換到 Markdown 編輯器再執行。',
+				]),
 		].join('\n'));
 		if (!ok) return;
 	}
@@ -142,63 +140,7 @@ async function applyToCurrentNote() {
 		return;
 	}
 
-	undoStack.push({ noteId: note.id, before: text, after: newText });
-	if (undoStack.length > MAX_UNDO_ENTRIES) undoStack.shift();
-
 	await toast(`已加入盤古之白（${changeCount} 處）。`, 'success');
-}
-
-async function undoLastApply() {
-	const note = await currentNote();
-	if (!note) {
-		await toast('請先選取一則筆記。');
-		return;
-	}
-
-	let index = -1;
-	for (let i = undoStack.length - 1; i >= 0; i--) {
-		if (undoStack[i].noteId === note.id) { index = i; break; }
-	}
-	if (index < 0) {
-		await toast('這則筆記沒有可以復原的盤古之白操作。');
-		return;
-	}
-	const entry = undoStack[index];
-
-	const { text, fromEditor } = await readNote(note);
-	if (text === entry.before) {
-		// Already reverted (for example with Ctrl+Z in the editor).
-		undoStack.splice(index, 1);
-		await toast('筆記已經是套用盤古之白之前的內容了。');
-		return;
-	}
-	if (text !== entry.after) {
-		const ok = await confirm([
-			`筆記「${note.title}」在套用盤古之白之後又被修改過。`,
-			'',
-			'復原會回到套用前的內容，之後所做的修改將會遺失。',
-			'（若只想撤銷盤古之白，也可以在 Markdown 編輯器中按 Ctrl+Z。）',
-			'',
-			'仍要復原嗎？',
-		].join('\n'));
-		if (!ok) return;
-	}
-
-	const latest = await readNote(note);
-	if (latest.text !== text) {
-		await toast('筆記內容在確認期間已變更，未做任何修改。請再試一次。', 'error');
-		return;
-	}
-
-	try {
-		await writeNote(note, text, entry.before, fromEditor && latest.fromEditor);
-	} catch (error) {
-		await toast(error.message || String(error), 'error');
-		return;
-	}
-
-	undoStack.splice(index, 1);
-	await toast('已復原上一步的盤古之白。', 'success');
 }
 
 /* ------------------------------------------------------------------------ */
@@ -267,6 +209,7 @@ async function registerSettings() {
 			type: SettingItemType.Bool,
 			value: true,
 			label: '寫入筆記前顯示確認視窗',
+			description: '不在 Markdown 編輯器中時（無法用 Ctrl+Z 復原），一律會顯示確認視窗。',
 		},
 	});
 }
@@ -294,19 +237,9 @@ joplin.plugins.register({
 			iconName: 'fas fa-text-width',
 			execute: applyToCurrentNote,
 		});
-		await joplin.commands.register({
-			name: UNDO_COMMAND,
-			label: '盤古之白：復原上一步',
-			iconName: 'fas fa-undo-alt',
-			execute: undoLastApply,
-		});
 
 		await joplin.views.toolbarButtons.create('panguSpacingApplyButton', APPLY_COMMAND, ToolbarButtonLocation.EditorToolbar);
-		await joplin.views.toolbarButtons.create('panguSpacingUndoButton', UNDO_COMMAND, ToolbarButtonLocation.EditorToolbar);
 
-		await joplin.views.menus.create('panguSpacingMenu', '盤古之白', [
-			{ commandName: APPLY_COMMAND, accelerator: 'CmdOrCtrl+Alt+P' },
-			{ commandName: UNDO_COMMAND, accelerator: 'CmdOrCtrl+Alt+Shift+P' },
-		], MenuItemLocation.Tools);
+		await joplin.views.menuItems.create('panguSpacingApplyMenuItem', APPLY_COMMAND, MenuItemLocation.Tools, { accelerator: 'CmdOrCtrl+Alt+P' });
 	},
 });
