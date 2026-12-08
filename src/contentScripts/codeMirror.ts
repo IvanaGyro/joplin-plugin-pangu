@@ -51,18 +51,19 @@ const autospacePlugin = ViewPlugin.fromClass(class {
 	}
 }, { decorations: plugin => plugin.decorations });
 
-const autospaceTheme = EditorView.baseTheme({
+const autospaceTheme = EditorView.theme({
 	'.cm-panguAutospaceEnd': { marginInlineEnd: GAP },
 	'.cm-panguAutospaceStart': { marginInlineStart: GAP },
+	// The browser's own text-autospace stops at hidden Markdown marks and would
+	// double the gaps the plugin adds: turn it off everywhere in the editor,
+	// also where a user stylesheet (userchrome.css) turns it on for .cm-line.
+	'& .cm-content, & .cm-content *': { textAutospace: 'no-autospace !important' },
 });
 
 export function editorStyleExtension(style: EditorAutospaceStyle | null | undefined): Extension {
 	const config = editorAutospaceConfig(style);
 	if (!config) return [];
 	return [
-		// The browser's own text-autospace stops at hidden Markdown marks and
-		// would double some of the gaps: the plugin adds them all instead.
-		EditorView.contentAttributes.of({ style: 'text-autospace: no-autospace' }),
 		autospaceConfigFacet.of(config),
 		autospacePlugin,
 		autospaceTheme,

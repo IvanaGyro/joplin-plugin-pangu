@@ -30,15 +30,6 @@ function setup(doc: string, postMessage: ((message: unknown)=> Promise<any>) | n
 	return { view, commands };
 }
 
-/** The attributes the editor's content element would get. */
-function contentAttributes(state: EditorState): Record<string, string> {
-	const result: Record<string, string> = {};
-	for (const attrs of state.facet(EditorView.contentAttributes) as any[]) {
-		Object.assign(result, typeof attrs === 'function' ? attrs({ state }) : attrs);
-	}
-	return result;
-}
-
 test('setText is one undoable step and keeps the cursor', () => {
 	const { view, commands } = setup('中文abc中文def');
 	const before = commands['panguSpacing.getText']();
@@ -65,17 +56,17 @@ test('the editor asks for its style when it opens', async () => {
 	const { view } = setup('中文abc', async message => { messages.push(message); return { enabled: true, lang: 'zh-TW' }; });
 	await new Promise(resolve => setTimeout(resolve, 0));
 	assert.deepEqual(messages, [{ type: 'getEditorStyle' }]);
-	// The browser's own text-autospace is turned off: the plugin adds the gaps.
-	assert.deepEqual(contentAttributes(view.state), { style: 'text-autospace: no-autospace' });
+	assert.equal(view.state.facet(EditorView.decorations).length > 0, true); // the gap plugin is on
 });
 
 test('the plugin can change or turn off the editor style; the text is never touched', () => {
 	const { view, commands } = setup('中文 abc');
-	assert.deepEqual(contentAttributes(view.state), {});
+	const decorationSources = () => view.state.facet(EditorView.decorations).length;
+	const off = decorationSources();
 	commands['panguSpacing.setEditorStyle']({ enabled: true, lang: '' });
-	assert.deepEqual(contentAttributes(view.state), { style: 'text-autospace: no-autospace' });
+	assert.equal(decorationSources(), off + 1);
 	commands['panguSpacing.setEditorStyle']({ enabled: false, lang: 'zh-TW' });
-	assert.deepEqual(contentAttributes(view.state), {});
+	assert.equal(decorationSources(), off);
 	assert.equal(view.state.doc.toString(), '中文 abc');
 	// Turning the style on and off is not an undo step.
 	assert.equal(undo(view), false);
