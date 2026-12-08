@@ -1,0 +1,16 @@
+{
+	"manifest_version": 1,
+	"id": "io.github.ivanagyro.joplin-plugin-pangu",
+	"app_min_version": "3.0",
+	"version": "1.0.0",
+	"name": "Pangu Spacing 盤古之白",
+	"description": "Add spaces between CJK and half-width characters (pangu spacing): preview with CSS text-autospace or pangu.js, or write the spaces into the note with one click (with confirmation and undo).",
+	"author": "IvanaGyro",
+	"homepage_url": "https://github.com/IvanaGyro/joplin-plugin-pangu",
+	"repository_url": "https://github.com/IvanaGyro/joplin-plugin-pangu",
+	"keywords": ["pangu", "spacing", "cjk", "chinese", "autospace", "text-autospace"],
+	"categories": ["editor", "viewer"],
+	"screenshots": [],
+	"icons": {},
+	"promo_tile": {}
+}

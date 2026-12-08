@@ -1,0 +1,16 @@
+{
+	"compilerOptions": {
+		"outDir": "./dist/",
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"target": "es2018",
+		"lib": ["es2020", "dom"],
+		"jsx": "react",
+		"allowJs": true,
+		"strict": false,
+		"noImplicitAny": true,
+		"skipLibCheck": true,
+		"baseUrl": "."
+	},
+	"include": ["src/**/*", "api/**/*", "test/**/*"]
+}

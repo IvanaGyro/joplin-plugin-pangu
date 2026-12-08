@@ -1,0 +1,38 @@
+{
+  "name": "joplin-plugin-pangu",
+  "version": "1.0.0",
+  "description": "Pangu spacing for Joplin: CJK/Latin autospace in the viewer (CSS text-autospace or pangu.js) and a one-click command that writes the spaces into the note, with confirmation and undo.",
+  "scripts": {
+    "dist": "webpack --env joplin-plugin-config=buildMain && webpack --env joplin-plugin-config=buildExtraScripts && webpack --env joplin-plugin-config=createArchive",
+    "prepare": "npm run dist",
+    "updateVersion": "webpack --env joplin-plugin-config=updateVersion",
+    "update": "npm install -g generator-joplin && yo joplin --node-package-manager npm --update --force",
+    "test": "node -C import --import tsx --test test/*.test.ts"
+  },
+  "license": "MIT",
+  "keywords": [
+    "joplin-plugin"
+  ],
+  "files": [
+    "publish"
+  ],
+  "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@types/node": "^18.7.13",
+    "chalk": "^4.1.0",
+    "copy-webpack-plugin": "^11.0.0",
+    "fs-extra": "^10.1.0",
+    "glob": "^8.0.3",
+    "markdown-it": "^14.3.3",
+    "tar": "^6.1.11",
+    "ts-loader": "^9.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "webpack": "^5.74.0",
+    "webpack-cli": "^4.10.0"
+  },
+  "dependencies": {
+    "pangu": "^11.0.0"
+  }
+}
