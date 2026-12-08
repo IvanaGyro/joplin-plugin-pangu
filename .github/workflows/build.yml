@@ -120,6 +120,9 @@ jobs:
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "release=false" >> "$GITHUB_OUTPUT"
             echo "Release v$VERSION already exists"
+            # The release is only created after a successful npm publish, and npm
+            # can take a few minutes to show a new version: trust the release.
+            echo "npm=false" >> "$GITHUB_OUTPUT"
           else
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi
