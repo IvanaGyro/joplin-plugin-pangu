@@ -2,7 +2,7 @@ import joplin from 'api';
 import { ContentScriptType, MenuItemLocation, SettingItemType, ToolbarButtonLocation } from 'api/types';
 import { spaceMarkdown } from './lib/markdownSpacing';
 import { diffText } from './lib/textDiff';
-import { CSS_AUTOSPACE_OPTIONS, RenderMode, SECTION } from './lib/settings';
+import { CSS_AUTOSPACE_OPTIONS, RenderMode, SECTION, VIEWER_LANG_OPTIONS } from './lib/settings';
 
 const MARKDOWN_IT_SCRIPT_ID = 'panguSpacing.markdownIt';
 const CODEMIRROR_SCRIPT_ID = 'panguSpacing.codeMirror';
@@ -237,6 +237,23 @@ async function registerSettings() {
 			description: '預覽區顯示方式為 CSS 時使用。Chromium（Joplin 使用的瀏覽器核心）只支援 normal，不支援 replace，所以 replace 由外掛模擬：渲染時先移除中文與英文、數字之間原有的半形空白，再由 normal 加入較窄的自動間距，避免空白變成兩倍寬。只影響預覽，不會修改筆記。',
 			options: CSS_AUTOSPACE_OPTIONS,
 		},
+		viewerLang: {
+			section: SECTION,
+			public: true,
+			type: SettingItemType.String,
+			isEnum: true,
+			value: 'auto',
+			label: '預覽區的語言（lang）',
+			description: '預覽區顯示方式為 CSS 時使用。Chromium 依區塊的語言決定 \\ @ % & , . : ; ? 等符號旁要不要加間距（中文才加）。Markdown 編輯器使用 Joplin 介面語言，預覽區預設沒有語言，所以兩邊顯示會不同；選「跟隨 Joplin 介面語言」可讓兩邊一致。',
+			options: VIEWER_LANG_OPTIONS,
+		},
+		joplinLocale: {
+			section: SECTION,
+			public: false,
+			type: SettingItemType.String,
+			value: '',
+			label: 'Joplin locale (internal)',
+		},
 		spaceAroundInlineCode: {
 			section: SECTION,
 			public: true,
@@ -257,6 +274,8 @@ async function registerSettings() {
 joplin.plugins.register({
 	onStart: async function() {
 		await registerSettings();
+		// The renderer can only read this plugin's settings: keep a copy of the UI language.
+		await joplin.settings.setValue('joplinLocale', String((await joplin.settings.globalValue('locale')) ?? ''));
 
 		await joplin.contentScripts.register(
 			ContentScriptType.MarkdownItPlugin,

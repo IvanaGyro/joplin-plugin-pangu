@@ -33,3 +33,22 @@ export function autospaceConfig(value: unknown): AutospaceConfig {
 	// Values saved by older versions (insert, ideograph-alpha...) fall back to normal.
 	return { css: 'normal', replace: String(value ?? '').split(/\s+/).includes('replace') };
 }
+
+/** Language given to the viewer's blocks (`lang` attribute). */
+export const VIEWER_LANG_OPTIONS: Record<string, string> = {
+	auto: '跟隨 Joplin 介面語言（和 Markdown 編輯器相同）',
+	'zh-TW': '中文（台灣）zh-TW',
+	'zh-HK': '中文（香港）zh-HK',
+	'zh-CN': '中文（中國）zh-CN',
+	ja: '日文 ja',
+	ko: '韓文 ko',
+	none: '不指定',
+};
+
+/** Resolves the `viewerLang` setting; `joplinLocale` is Joplin's `locale` setting (e.g. `zh_TW`). */
+export function resolveViewerLang(viewerLang: unknown, joplinLocale: unknown): string {
+	const value = String(viewerLang ?? 'auto');
+	if (value === 'none') return '';
+	if (value === 'auto') return String(joplinLocale ?? '').replace(/_/g, '-');
+	return /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value) ? value : '';
+}

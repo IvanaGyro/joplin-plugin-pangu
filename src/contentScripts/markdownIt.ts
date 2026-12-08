@@ -2,7 +2,8 @@
 // changing the note itself.
 
 import { removeAutospacedSpaces, spaceInlineChildren } from '../lib/tokenSpacing';
-import { autospaceConfig } from '../lib/settings';
+import { autospaceConfig, resolveViewerLang } from '../lib/settings';
+import { isChineseLanguage } from '../lib/eastAsianSpacing';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- markdown-it objects */
 
@@ -27,13 +28,20 @@ export default (_context: { contentScriptId: string }) => {
 				const mode = setting('renderMode');
 				if (mode === 'css') {
 					const config = autospaceConfig(setting('cssAutospace'));
+					// The Markdown editor lives in Joplin's main window, whose <html> has
+					// lang = the UI language, while the viewer is an iframe without lang.
+					// Chromium resolves the UTR #59 "conditional" characters (\ @ % ...)
+					// from the block's language, so give the viewer's blocks the same lang.
+					const lang = resolveViewerLang(setting('viewerLang'), setting('joplinLocale'));
+					const isChinese = isChineseLanguage(lang);
 					for (const token of state.tokens) {
 						if (config.replace && token.type === 'inline' && token.children) {
-							removeAutospacedSpaces(token.children, { alpha: true, numeric: true });
+							removeAutospacedSpaces(token.children, { isChinese });
 						}
 						if (token.level !== 0 || token.nesting !== 1 || BLOCK_SKIP.has(token.type)) continue;
 						const style = token.attrGet('style');
 						token.attrSet('style', `${style ? `${style.replace(/;?\s*$/, ';')} ` : ''}text-autospace: ${config.css};`);
+						if (lang && !token.attrGet('lang')) token.attrSet('lang', lang);
 					}
 				} else if (mode === 'pangu') {
 					const opts = { spaceAroundInlineCode: setting('spaceAroundInlineCode') !== false };

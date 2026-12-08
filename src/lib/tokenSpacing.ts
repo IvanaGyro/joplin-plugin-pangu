@@ -1,4 +1,5 @@
 import { Segment, planSpacing } from './spacingCore';
+import { autospaceBetween } from './eastAsianSpacing';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- markdown-it tokens */
 type Token = any;
@@ -67,20 +68,12 @@ export function spaceInlineChildren(children: Token[], createTextToken: (content
 /* `text-autospace: replace` emulation                                      */
 /* ------------------------------------------------------------------------ */
 
-const IDEOGRAPH = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Bopomofo}\p{Script=Hangul}]/u;
-const LETTER = /\p{L}/u;
-const DIGIT = /\p{Nd}/u;
-
 export interface AutospaceReplaceOptions {
-	/** Spaces between ideographs and letters (`ideograph-alpha`). */
-	alpha: boolean;
-	/** Spaces between ideographs and digits (`ideograph-numeric`). */
-	numeric: boolean;
-}
-
-function autospaceApplies(a: string, b: string, opts: AutospaceReplaceOptions): boolean {
-	const other = (c: string) => !IDEOGRAPH.test(c) && ((opts.alpha && LETTER.test(c)) || (opts.numeric && DIGIT.test(c)));
-	return (IDEOGRAPH.test(a) && other(b)) || (other(a) && IDEOGRAPH.test(b));
+	/**
+	 * Whether the block's language is Chinese. Chromium then also puts the gap
+	 * next to "conditional" characters such as `\ @ ! # % & , . : ; ?`.
+	 */
+	isChinese: boolean;
 }
 
 type Unit = { tok: number; pos: number; ch: string } | { barrier: true } | { marker: true };
@@ -88,9 +81,9 @@ type Unit = { tok: number; pos: number; ch: string } | { barrier: true } | { mar
 /**
  * Emulates `text-autospace: replace`, which no browser implements yet: removes
  * the U+0020 spaces that sit exactly where `text-autospace: normal` adds its
- * own (narrower) gap, i.e. between an ideograph and a letter / digit. Works
- * across emphasis, links and inline code, like the browser does; line breaks,
- * HTML, images and math stop it.
+ * own (narrower) gap, using the same UTR #59 classes as Chromium (wide next to
+ * narrow). Works across emphasis, links and inline code, like the browser
+ * does; line breaks, HTML, images and math stop it.
  */
 export function removeAutospacedSpaces(children: Token[], opts: AutospaceReplaceOptions) {
 	const units: Unit[] = [];
@@ -135,7 +128,7 @@ export function removeAutospacedSpaces(children: Token[], opts: AutospaceReplace
 		}
 		const before = visible(i - 1, -1);
 		const after = visible(end + 1, 1);
-		if (before && after && autospaceApplies(before, after, opts)) {
+		if (before && after && autospaceBetween(before, after, opts.isChinese)) {
 			for (let k = i; k <= end; k++) {
 				const s = units[k] as { tok: number; pos: number };
 				if (!removals.has(s.tok)) removals.set(s.tok, new Set());
