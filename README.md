@@ -28,7 +28,14 @@
 
 ### Markdown 編輯器
 
-設定「Markdown 編輯器也使用 text-autospace: normal」（預設開啟）會讓 Markdown 編輯器也自動加間距，語言和預覽區相同（見下方）。只改變顯示，不會修改筆記。
+設定「Markdown 編輯器也顯示 text-autospace: normal 的間距」（預設開啟）會讓 Markdown 編輯器也有自動間距，語言和預覽區相同（見下方）。只改變顯示，不會修改筆記。
+
+這個間距**由外掛計算**，沒有直接使用瀏覽器的 `text-autospace`，因為在 Joplin 的編輯器中它有兩個問題：
+
+1. Joplin 會隱藏 Markdown 標記（`**`、跳脫用的 `\`、`](網址)` 等），做法是 CodeMirror 的 replace decoration，而 CodeMirror 會在被隱藏的標記旁插入 `<img class="cm-widgetBuffer">`。`<img>` 是 atomic inline，Chromium 不會跨過它加間距，所以 `我**123**哈哈` 隱藏標記後顯示成沒有間距的「我123哈哈」，`價格\\[$100` 的「格」和 `\` 之間也沒有間距。
+2. 標記顯示時，相鄰的字元是「我」和 `*`，而 `*` 不屬於 UTR #59 的 N 類，所以也不會加間距。
+
+外掛改用 Joplin 編輯器本身的 Markdown 語法樹：把標記當作透明，看標記兩側實際會相鄰的字元，再用和 Chromium 相同的 UTR #59 規則判斷要不要加間距。間距放在標記外側（`我␣**123**␣哈哈`），寬度和 Chromium 相同（1/8 個漢字寬，`0.125ic`）。標記顯示或隱藏時間距位置不變，游標移進該行時文字不會跳動。瀏覽器自己的 `text-autospace` 在編輯器中會關掉，避免重複。程式碼區塊、HTML、圖片、數學式不加間距，和預覽區一致。在 Chromium 中實測，隱藏標記後的間距和直接寫 `我123哈哈` 時瀏覽器加的間距逐像素相同。
 
 編輯器**只使用 `normal`，不模擬 `replace`**：
 
@@ -52,9 +59,9 @@ Chromium 依 Unicode [UTR #59 East Asian Spacing](https://www.unicode.org/report
 
 Joplin 把介面語言寫在主視窗的 `<html lang="zh-TW">` 上，Markdown 編輯器（CodeMirror）就在主視窗裡，所以是中文區塊。預覽區是另一個 iframe，沒有 `lang`，所以不是中文區塊。結果 `價格\\[$100` 在編輯器裡 `\` 前面有間距（C → N），預覽區卻沒有（C → O）。
 
-設定「text-autospace 使用的語言（lang）」預設為「跟隨 Joplin 介面語言」：外掛會在預覽的每個區塊加上和編輯器相同的 `lang`，兩邊的間距規則就一致了。這個設定也會套用到 Markdown 編輯器，所以選其他語言或「不指定」時，兩邊仍然一致。實測 `價格\\[$100` 中「格」到 `\` 的距離：編輯器 45px，預覽區修正前 40px，修正後 45px。也可以指定其他語言，或選「不指定」。
+設定「text-autospace 使用的語言（lang）」預設為「跟隨 Joplin 介面語言」：外掛會在預覽的每個區塊加上和編輯器相同的 `lang`，兩邊的間距規則就一致了。編輯器的間距由外掛計算（見上方），也使用這個設定，所以選其他語言或「不指定」時，兩邊仍然一致。實測 `價格\\[$100` 中「格」到 `\` 的距離：編輯器 45px，預覽區修正前 40px，修正後 45px。也可以指定其他語言，或選「不指定」。
 
-注意：兩邊的「文字」本來就不同。編輯器顯示原始碼 `價格\\[$100`（跳脫用的兩個反斜線），預覽區顯示渲染結果 `價格\[$100`。所以只能讓間距規則一致，沒辦法讓兩邊逐字相同。
+注意：兩邊的「文字」本來就不同。編輯器顯示原始碼 `價格\\[$100`（跳脫用的兩個反斜線，游標不在該處時 Joplin 會隱藏第一個），預覽區顯示渲染結果 `價格\[$100`。外掛把跳脫用的反斜線當成標記，所以「格」後面的間距在兩邊相同。
 
 ### `replace` 的模擬
 
@@ -177,7 +184,8 @@ npm run dist
 
 - `src/index.ts`：設定、指令、工具列按鈕、確認視窗
 - `src/contentScripts/markdownIt.ts`：預覽區處理（CSS 或 pangu.js）
-- `src/contentScripts/codeMirror.ts`：讓外掛讀寫 Markdown 編輯器內容（單一 transaction，可 Ctrl+Z），以及編輯器的 `text-autospace`
+- `src/contentScripts/codeMirror.ts`：讓外掛讀寫 Markdown 編輯器內容（單一 transaction，可 Ctrl+Z），以及編輯器的自動間距
+- `src/lib/editorAutospace.ts`：依 Markdown 語法樹計算編輯器的自動間距
 - `src/lib/markdownSpacing.ts`：認得 Markdown 語法的寫入邏輯
 - `src/lib/tokenSpacing.ts`：處理 markdown-it token 的預覽邏輯（含 `replace` 模擬）
 - `src/lib/eastAsianSpacing.ts`、`eastAsianSpacingData.ts`：UTR #59 字元分類（和 Chromium 相同）
@@ -196,7 +204,7 @@ Adds spaces between CJK (Chinese, Japanese, Korean) and Latin letters / digits, 
 **Viewer (does not modify notes).** Settings → Pangu Spacing → *Viewer display*:
 
 - **CSS `text-autospace`** (default): the browser inserts a narrow (1/8 em) gap. Choose `normal`, or `replace`, which removes existing spaces where the gap is inserted. Chromium does not implement `replace` yet, so the plugin emulates it, using the same UTR #59 character classes as Chromium. (`replace` on its own means "the normal rules + replace" in CSS Text 4; `normal replace` is not a valid value.) The viewer's blocks get the same `lang` as the Markdown editor (Joplin's UI language) so both show the same spacing.
-- **Markdown editor**: `text-autospace: normal` is applied there too (can be turned off), with the same `lang`. Only `normal`: in the editor every real space stays visible, so `中文 abc` and `中文abc` can be told apart.
+- **Markdown editor**: the `text-autospace: normal` gaps are shown there too (can be turned off), computed by the plugin from the editor's Markdown syntax tree, because Chromium's own text-autospace stops at the marks Joplin hides (CodeMirror puts `<img>` buffers next to them) and does not look through visible marks (`我**123**`). The gap goes outside of the marks, with Chromium's width. Only `normal`: in the editor every real space stays visible, so `中文 abc` and `中文abc` can be told apart.
 - **pangu.js**: spaces are inserted into the displayed text.
 
 **Write into the note.** The editor toolbar button (or *Tools → 盤古之白：替目前筆記加入空白*, `Ctrl+Alt+P`; the UI is in Traditional Chinese) adds the spaces to the note after a confirmation dialog. In the Markdown editor the change is a single edit, so Joplin's own undo (`Ctrl+Z`) reverts it. The Markdown syntax is respected: code, URLs, link destinations, math, HTML and front matter are never touched, and spaces go outside of emphasis and links (`中文**bold**` → `中文 **bold**`). The parser is validated against remark (unified + remark-parse, remark-gfm, remark-math) on hand-written cases and thousands of random documents.

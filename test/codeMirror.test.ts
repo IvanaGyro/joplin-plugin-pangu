@@ -60,19 +60,20 @@ test('setText refuses when the text changed meanwhile', () => {
 	assert.equal(view.state.doc.toString(), '中文abc');
 });
 
-test('the editor asks for its style when it opens and gets text-autospace: normal + lang', async () => {
+test('the editor asks for its style when it opens', async () => {
 	const messages: unknown[] = [];
 	const { view } = setup('中文abc', async message => { messages.push(message); return { enabled: true, lang: 'zh-TW' }; });
 	await new Promise(resolve => setTimeout(resolve, 0));
 	assert.deepEqual(messages, [{ type: 'getEditorStyle' }]);
-	assert.deepEqual(contentAttributes(view.state), { style: 'text-autospace: normal', lang: 'zh-TW' });
+	// The browser's own text-autospace is turned off: the plugin adds the gaps.
+	assert.deepEqual(contentAttributes(view.state), { style: 'text-autospace: no-autospace' });
 });
 
 test('the plugin can change or turn off the editor style; the text is never touched', () => {
 	const { view, commands } = setup('中文 abc');
 	assert.deepEqual(contentAttributes(view.state), {});
 	commands['panguSpacing.setEditorStyle']({ enabled: true, lang: '' });
-	assert.deepEqual(contentAttributes(view.state), { style: 'text-autospace: normal', lang: '' });
+	assert.deepEqual(contentAttributes(view.state), { style: 'text-autospace: no-autospace' });
 	commands['panguSpacing.setEditorStyle']({ enabled: false, lang: 'zh-TW' });
 	assert.deepEqual(contentAttributes(view.state), {});
 	assert.equal(view.state.doc.toString(), '中文 abc');

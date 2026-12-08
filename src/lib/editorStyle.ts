@@ -1,25 +1,29 @@
 // What the Markdown editor (CodeMirror 6) gets from the plugin. Shared by the
 // plugin (which reads the settings) and the CodeMirror content script.
 
+import { isChineseLanguage } from './eastAsianSpacing';
+
 export interface EditorAutospaceStyle {
-	/** Whether the editor uses `text-autospace: normal`. */
+	/** Whether the editor shows the `text-autospace: normal` gaps. */
 	enabled: boolean;
 	/**
-	 * `lang` for the editor's content, so that the UTR #59 "conditional"
-	 * characters (\ @ % ...) are spaced as in the viewer. '' = no language.
+	 * The language used for the UTR #59 "conditional" characters (\ @ % ...),
+	 * the same as the viewer's `lang`. '' = no language.
 	 */
 	lang: string;
 }
 
+export interface EditorAutospaceConfig {
+	isChinese: boolean;
+}
+
 /**
- * The attributes put on the editor's content element (`.cm-content`).
- *
  * Only `normal`, never the emulated `replace`: in the editor every space must
  * stay visible, so that `中文 abc` (a real space, full width) and `中文abc`
  * (only the narrower automatic gap) can be told apart and the cursor moves
  * over every character that is really there.
  */
-export function editorAutospaceAttributes(style: EditorAutospaceStyle | null | undefined): Record<string, string> | null {
+export function editorAutospaceConfig(style: EditorAutospaceStyle | null | undefined): EditorAutospaceConfig | null {
 	if (!style || !style.enabled) return null;
-	return { style: 'text-autospace: normal', lang: style.lang ?? '' };
+	return { isChinese: isChineseLanguage(style.lang ?? '') };
 }

@@ -207,8 +207,8 @@ async function registerSettings() {
 			public: true,
 			type: SettingItemType.Bool,
 			value: true,
-			label: 'Markdown 編輯器也使用 text-autospace: normal',
-			description: '編輯器只使用 normal，不模擬 replace：編輯時每個空白都要看得到，才分得出「中文 abc」（真的有空白）和「中文abc」（只有較窄的自動間距），游標也不會停在看不見的字元上。不會修改筆記。',
+			label: 'Markdown 編輯器也顯示 text-autospace: normal 的間距',
+			description: '會穿過 Markdown 標記判斷，例如 我**123**哈哈 的「我」和 **、** 和「哈」之間也有間距，標記隱藏時和預覽區一樣。只使用 normal，不模擬 replace：編輯時每個空白都要看得到，才分得出「中文 abc」（真的有空白）和「中文abc」（只有較窄的自動間距）。不會修改筆記。',
 		},
 		autospaceLang: {
 			section: SECTION,

@@ -1,12 +1,15 @@
 // CodeMirror 6 content script:
 // - lets the plugin read the Markdown editor's text and replace it as one
 //   undoable transaction (so Ctrl+Z / Ctrl+Y work);
-// - applies `text-autospace: normal` (and the same `lang` as the viewer) to the editor.
+// - shows the `text-autospace: normal` gaps in the editor, through Markdown
+//   marks (see lib/editorAutospace.ts).
 
-import { Compartment } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { Compartment, Extension, Facet, RangeSetBuilder } from '@codemirror/state';
+import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate } from '@codemirror/view';
+import { syntaxTree } from '@codemirror/language';
 import { diffText } from '../lib/textDiff';
-import { EditorAutospaceStyle, editorAutospaceAttributes } from '../lib/editorStyle';
+import { EditorAutospaceConfig, EditorAutospaceStyle, editorAutospaceConfig } from '../lib/editorStyle';
+import { findAutospaceGaps } from '../lib/editorAutospace';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- CodeMirror objects */
 
@@ -15,9 +18,55 @@ export const SET_TEXT_COMMAND = 'panguSpacing.setText';
 export const SET_EDITOR_STYLE_COMMAND = 'panguSpacing.setEditorStyle';
 export const GET_EDITOR_STYLE_MESSAGE = 'getEditorStyle';
 
-export function editorStyleExtension(style: EditorAutospaceStyle | null | undefined) {
-	const attributes = editorAutospaceAttributes(style);
-	return attributes ? EditorView.contentAttributes.of(attributes) : [];
+const autospaceConfigFacet = Facet.define<EditorAutospaceConfig, EditorAutospaceConfig>({
+	combine: values => values[values.length - 1] ?? { isChinese: false },
+});
+
+// Chromium's gap is 1/8 of the ideographic advance.
+const GAP = '0.125ic';
+const gapEnd = Decoration.mark({ class: 'cm-panguAutospaceEnd' });
+const gapStart = Decoration.mark({ class: 'cm-panguAutospaceStart' });
+
+function buildDecorations(view: EditorView): DecorationSet {
+	const { isChinese } = view.state.facet(autospaceConfigFacet);
+	const gaps = findAutospaceGaps(view.state, view.visibleRanges, isChinese);
+	const builder = new RangeSetBuilder<Decoration>();
+	for (const gap of gaps.sort((a, b) => a.from - b.from)) builder.add(gap.from, gap.to, gap.side === 'end' ? gapEnd : gapStart);
+	return builder.finish();
+}
+
+const autospacePlugin = ViewPlugin.fromClass(class {
+	public decorations: DecorationSet;
+	public constructor(view: EditorView) {
+		this.decorations = buildDecorations(view);
+	}
+	public update(update: ViewUpdate) {
+		if (
+			update.docChanged || update.viewportChanged
+			|| syntaxTree(update.state) !== syntaxTree(update.startState)
+			|| update.state.facet(autospaceConfigFacet) !== update.startState.facet(autospaceConfigFacet)
+		) {
+			this.decorations = buildDecorations(update.view);
+		}
+	}
+}, { decorations: plugin => plugin.decorations });
+
+const autospaceTheme = EditorView.baseTheme({
+	'.cm-panguAutospaceEnd': { marginInlineEnd: GAP },
+	'.cm-panguAutospaceStart': { marginInlineStart: GAP },
+});
+
+export function editorStyleExtension(style: EditorAutospaceStyle | null | undefined): Extension {
+	const config = editorAutospaceConfig(style);
+	if (!config) return [];
+	return [
+		// The browser's own text-autospace stops at hidden Markdown marks and
+		// would double some of the gaps: the plugin adds them all instead.
+		EditorView.contentAttributes.of({ style: 'text-autospace: no-autospace' }),
+		autospaceConfigFacet.of(config),
+		autospacePlugin,
+		autospaceTheme,
+	];
 }
 
 export default (context: { contentScriptId: string; postMessage: (message: unknown)=> Promise<any> }) => {
