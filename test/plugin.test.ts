@@ -24,7 +24,10 @@ interface Fake {
 	note: { id: string; title: string; body: string; markup_language: number };
 	editorText: string | null; // null = no Markdown editor
 	editorTransactions: number;
+	editorStyles: any[];
 	dataPuts: any[];
+	onMessage: Record<string, (message: any)=> Promise<any>>;
+	onSettingChange: ((event: { keys: string[] })=> Promise<void>) | null;
 }
 
 let fake: Fake;
@@ -40,9 +43,13 @@ async function loadPlugin() {
 			},
 			value: async (k: string) => fake.settings[k],
 			setValue: async (k: string, v: any) => { fake.settings[k] = v; },
+			onChange: async (handler: any) => { fake.onSettingChange = handler; },
 			globalValue: async (k: string) => (k === 'locale' ? 'zh_TW' : undefined),
 		},
-		contentScripts: { register: async () => {} },
+		contentScripts: {
+			register: async () => {},
+			onMessage: async (id: string, handler: any) => { fake.onMessage[id] = handler; },
+		},
 		commands: {
 			register: async (c: any) => { fake.commands[c.name] = c; },
 			execute: async (name: string, arg: any) => {
@@ -54,6 +61,10 @@ async function loadPlugin() {
 					if (expected !== fake.editorText) return false;
 					fake.editorText = text;
 					fake.editorTransactions++;
+					return true;
+				}
+				if (arg.name === 'panguSpacing.setEditorStyle') {
+					fake.editorStyles.push(arg.args[0]);
 					return true;
 				}
 				return undefined;
@@ -88,7 +99,8 @@ beforeEach(async () => {
 		commands: {}, toolbarButtons: [], menuItems: [], settings: {}, settingItems: {},
 		messageBoxes: [], messageBoxAnswer: 0, toasts: [],
 		note: { id: 'n1', title: '測試', body: '中文abc中文', markup_language: 1 },
-		editorText: null, editorTransactions: 0, dataPuts: [],
+		editorText: null, editorTransactions: 0, editorStyles: [], dataPuts: [],
+		onMessage: {}, onSettingChange: null,
 	};
 	await loadPlugin();
 });
@@ -102,7 +114,22 @@ test('registers one command, one toolbar button and one Tools menu item; no own 
 	assert.deepEqual(fake.toolbarButtons, ['panguSpacingApplyButton']);
 	assert.deepEqual(plain(fake.menuItems), [{ id: 'panguSpacingApplyMenuItem', command: 'panguSpacing.applyToNote', location: 'tools', options: { accelerator: 'CmdOrCtrl+Alt+P' } }]);
 	assert.equal(fake.settings.joplinLocale, 'zh_TW');
-	assert.equal(fake.settings.viewerLang, 'auto');
+	assert.equal(fake.settings.autospaceLang, 'auto');
+	assert.equal(fake.settings.editorAutospace, true);
+});
+
+test('the Markdown editor gets text-autospace: normal and the same lang as the viewer', async () => {
+	const ask = fake.onMessage['panguSpacing.codeMirror'];
+	assert.deepEqual(plain(await ask({ type: 'getEditorStyle' })), { enabled: true, lang: 'zh-TW' });
+	assert.equal(await ask({ type: 'something else' }), null);
+
+	fake.editorText = '';
+	fake.settings.autospaceLang = 'none';
+	await fake.onSettingChange({ keys: ['autospaceLang'] });
+	fake.settings.editorAutospace = false;
+	await fake.onSettingChange({ keys: ['editorAutospace'] });
+	await fake.onSettingChange({ keys: ['renderMode'] }); // unrelated: nothing sent
+	assert.deepEqual(plain(fake.editorStyles), [{ enabled: true, lang: '' }, { enabled: false, lang: '' }]);
 });
 
 test('Markdown editor: confirm, then one editor transaction (undoable with Ctrl+Z)', async () => {

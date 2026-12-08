@@ -2,7 +2,7 @@
 // changing the note itself.
 
 import { removeAutospacedSpaces, spaceInlineChildren } from '../lib/tokenSpacing';
-import { autospaceConfig, resolveViewerLang } from '../lib/settings';
+import { autospaceConfig, resolveAutospaceLang } from '../lib/settings';
 import { isChineseLanguage } from '../lib/eastAsianSpacing';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- markdown-it objects */
@@ -32,7 +32,7 @@ export default (_context: { contentScriptId: string }) => {
 					// lang = the UI language, while the viewer is an iframe without lang.
 					// Chromium resolves the UTR #59 "conditional" characters (\ @ % ...)
 					// from the block's language, so give the viewer's blocks the same lang.
-					const lang = resolveViewerLang(setting('viewerLang'), setting('joplinLocale'));
+					const lang = resolveAutospaceLang(setting('autospaceLang'), setting('joplinLocale'));
 					const isChinese = isChineseLanguage(lang);
 					for (const token of state.tokens) {
 						if (config.replace && token.type === 'inline' && token.children) {

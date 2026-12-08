@@ -1,6 +1,6 @@
 {
   "name": "joplin-plugin-pangu",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Add spaces between CJK and Latin characters (pangu spacing). Show them in the viewer with CSS text-autospace (normal or emulated replace) or pangu.js, or write them into the note with one click, Markdown-aware and undoable with Ctrl+Z.",
   "author": "IvanaGyro",
   "homepage": "https://github.com/IvanaGyro/joplin-plugin-pangu#readme",
@@ -28,6 +28,7 @@
   "devDependencies": {
     "@codemirror/commands": "^6.11.2",
     "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^18.7.13",
     "chalk": "^4.1.0",

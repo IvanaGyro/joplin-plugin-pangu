@@ -24,6 +24,17 @@
 | `normal` | 瀏覽器在中文與英文、數字之間自動加入約 1/8 字寬的間距；原本已經有半形空白的地方維持原樣 |
 | `replace` | 把中文與英文、數字之間原有的半形空白換成同樣的自動間距，不會出現「空白加間距」的過寬距離 |
 
+為什麼是 `replace` 而不是 `normal replace`？CSS Text 4 的語法是 `normal | <autospace> | auto`，`<autospace>` 是 `ideograph-alpha || ideograph-numeric || punctuation` 和 `insert | replace` 的組合，而且規範寫明「只寫 `insert` 或 `replace` 時，就當作搭配 `normal`」。所以 `replace` 本身就是「normal 的規則 + replace」，`normal replace` 反而是不合法的值。
+
+### Markdown 編輯器
+
+設定「Markdown 編輯器也使用 text-autospace: normal」（預設開啟）會讓 Markdown 編輯器也自動加間距，語言和預覽區相同（見下方）。只改變顯示，不會修改筆記。
+
+編輯器**只使用 `normal`，不模擬 `replace`**：
+
+- 編輯時要看得到每個空白。用 `normal` 時，`中文 abc`（真的有空白，一個空白的寬度）和 `中文abc`（只有約 1/8 字寬的自動間距）看起來不同，能分辨筆記裡到底有沒有空白；如果也用 `replace`，兩者會看起來一模一樣。
+- `replace` 的模擬要把空白藏起來，游標會停在看不見的字元上，刪除、選取都會變得難以預測。
+
 ### Chromium 在哪裡加間距（UTR #59）
 
 Chromium 依 Unicode [UTR #59 East Asian Spacing](https://www.unicode.org/reports/tr59/) 把字元分成四類，只在 **W 與 N 相鄰**時加入約 1/8 字寬的間距：
@@ -41,7 +52,7 @@ Chromium 依 Unicode [UTR #59 East Asian Spacing](https://www.unicode.org/report
 
 Joplin 把介面語言寫在主視窗的 `<html lang="zh-TW">` 上，Markdown 編輯器（CodeMirror）就在主視窗裡，所以是中文區塊。預覽區是另一個 iframe，沒有 `lang`，所以不是中文區塊。結果 `價格\\[$100` 在編輯器裡 `\` 前面有間距（C → N），預覽區卻沒有（C → O）。
 
-設定「預覽區的語言（lang）」預設為「跟隨 Joplin 介面語言」：外掛會在預覽的每個區塊加上和編輯器相同的 `lang`，兩邊的間距規則就一致了。實測 `價格\\[$100` 中「格」到 `\` 的距離：編輯器 45px，預覽區修正前 40px，修正後 45px。也可以指定其他語言，或選「不指定」。
+設定「text-autospace 使用的語言（lang）」預設為「跟隨 Joplin 介面語言」：外掛會在預覽的每個區塊加上和編輯器相同的 `lang`，兩邊的間距規則就一致了。這個設定也會套用到 Markdown 編輯器，所以選其他語言或「不指定」時，兩邊仍然一致。實測 `價格\\[$100` 中「格」到 `\` 的距離：編輯器 45px，預覽區修正前 40px，修正後 45px。也可以指定其他語言，或選「不指定」。
 
 注意：兩邊的「文字」本來就不同。編輯器顯示原始碼 `價格\\[$100`（跳脫用的兩個反斜線），預覽區顯示渲染結果 `價格\[$100`。所以只能讓間距規則一致，沒辦法讓兩邊逐字相同。
 
@@ -111,34 +122,28 @@ ORACLE_DOCS=20000 ORACLE_SEED=7 npm test
 每次 push 或 PR，GitHub Actions（`.github/workflows/build.yml`）都會跑測試並建置 `.jpl`：
 
 1. 到 repo 的 **Actions** 分頁，點進該次的「Build」執行紀錄。
-2. 在頁面下方的 **Artifacts** 下載 `joplin-plugin-pangu-<commit>`，這是一個 zip 檔，解壓縮後就是 `.jpl`。
+2. 在頁面下方的 **Artifacts** 下載 `joplin-plugin-pangu-<版本>-<commit>`，這是一個 zip 檔，解壓縮後就是 `.jpl`。
 3. 在 Joplin 的「設定 → 外掛 → 齒輪 → 從檔案安裝」選這個 `.jpl` 檔。
 
 ## 發布
 
-把外掛發布到 npm，Joplin 官方外掛庫每 30 分鐘會自動收錄（條件：`package.json` 的名稱以 `joplin-plugin-` 開頭、keywords 包含 `joplin-plugin`、`publish/` 裡有 `.jpl` 和 `.json`，這些都已經設定好）。
+發布是自動的：push 到 `main` 時，如果 `package.json` 的版本號還沒發布到 npm，CI 會：
 
-1. 更新版本號（會同時修改 `package.json` 和 `src/manifest.json`）：
+1. 跑測試、建置 `.jpl`；
+2. 發布到 npm，Joplin 官方外掛庫每 30 分鐘會自動收錄（條件：`package.json` 的名稱以 `joplin-plugin-` 開頭、keywords 包含 `joplin-plugin`、`publish/` 裡有 `.jpl` 和 `.json`，這些都已經設定好）；
+3. 建立 tag `v<版本>` 和附有 `.jpl` 的 GitHub Release。
 
-   ```bash
-   npm run updateVersion
-   ```
+版本號沒變的 push 不會發布任何東西。
 
-2. Commit 後打上相同版本號的 tag（例如 `v1.0.1`），推送到 GitHub。CI 會確認 tag 和版本號一致，並建立附有 `.jpl` 的 GitHub Release：
+### 第一次設定
 
-   ```bash
-   git tag v1.0.1
-   ```
+1. 在 npmjs.com 建立一個可以發布的 access token（Granular Access Token，權限 Read and write；套件還不存在時，範圍要選 All packages，發布後可以改成只限 `joplin-plugin-pangu`）。若帳號有開兩步驟驗證，token 要勾選可略過 2FA。
+2. 在 GitHub repo 的 **Settings → Secrets and variables → Actions** 新增 repository secret，名稱 `NPM_TOKEN`，值為上面的 token。
 
-   ```bash
-   git push origin main v1.0.1
-   ```
+### 發布新版本
 
-3. 發布到 npm（`prepare` 腳本會自動重新建置 `publish/`）：
-
-   ```bash
-   npm publish
-   ```
+1. 更新版本號，`package.json` 和 `src/manifest.json` 要一致（CI 會檢查）。`npm run updateVersion` 會把兩個檔案的最後一碼加 1（`0.1.0` → `0.1.1`）；其他情況請手動修改兩個檔案。
+2. 合併到 `main`。
 
 外掛 ID（`io.github.ivanagyro.joplin-plugin-pangu`）發布後不能修改。manifest 裡的圖示（`assets/`）會從 GitHub 的預設分支讀取，所以要合併到 `main` 後才會顯示在外掛網站上。
 
@@ -162,7 +167,7 @@ npm run dist
 
 - `src/index.ts`：設定、指令、工具列按鈕、確認視窗
 - `src/contentScripts/markdownIt.ts`：預覽區處理（CSS 或 pangu.js）
-- `src/contentScripts/codeMirror.ts`：讓外掛讀寫 Markdown 編輯器內容（單一 transaction，可 Ctrl+Z）
+- `src/contentScripts/codeMirror.ts`：讓外掛讀寫 Markdown 編輯器內容（單一 transaction，可 Ctrl+Z），以及編輯器的 `text-autospace`
 - `src/lib/markdownSpacing.ts`：認得 Markdown 語法的寫入邏輯
 - `src/lib/tokenSpacing.ts`：處理 markdown-it token 的預覽邏輯（含 `replace` 模擬）
 - `src/lib/eastAsianSpacing.ts`、`eastAsianSpacingData.ts`：UTR #59 字元分類（和 Chromium 相同）
@@ -180,9 +185,10 @@ Adds spaces between CJK (Chinese, Japanese, Korean) and Latin letters / digits, 
 
 **Viewer (does not modify notes).** Settings → Pangu Spacing → *Viewer display*:
 
-- **CSS `text-autospace`** (default): the browser inserts a narrow (1/8 em) gap. Choose `normal`, or `replace`, which removes existing spaces where the gap is inserted. Chromium does not implement `replace` yet, so the plugin emulates it, using the same UTR #59 character classes as Chromium. The viewer's blocks get the same `lang` as the Markdown editor (Joplin's UI language) so both show the same spacing.
+- **CSS `text-autospace`** (default): the browser inserts a narrow (1/8 em) gap. Choose `normal`, or `replace`, which removes existing spaces where the gap is inserted. Chromium does not implement `replace` yet, so the plugin emulates it, using the same UTR #59 character classes as Chromium. (`replace` on its own means "the normal rules + replace" in CSS Text 4; `normal replace` is not a valid value.) The viewer's blocks get the same `lang` as the Markdown editor (Joplin's UI language) so both show the same spacing.
+- **Markdown editor**: `text-autospace: normal` is applied there too (can be turned off), with the same `lang`. Only `normal`: in the editor every real space stays visible, so `中文 abc` and `中文abc` can be told apart.
 - **pangu.js**: spaces are inserted into the displayed text.
 
 **Write into the note.** The editor toolbar button (or *Tools → 盤古之白：替目前筆記加入空白*, `Ctrl+Alt+P`; the UI is in Traditional Chinese) adds the spaces to the note after a confirmation dialog. In the Markdown editor the change is a single edit, so Joplin's own undo (`Ctrl+Z`) reverts it. The Markdown syntax is respected: code, URLs, link destinations, math, HTML and front matter are never touched, and spaces go outside of emphasis and links (`中文**bold**` → `中文 **bold**`). The parser is validated against remark (unified + remark-parse, remark-gfm, remark-math) on hand-written cases and thousands of random documents.
 
-Build: `npm install`, `npm test`, `npm run dist` (creates `publish/*.jpl`). CI builds a downloadable `.jpl` for every push.
+Build: `npm install`, `npm test`, `npm run dist` (creates `publish/*.jpl`). CI builds a downloadable `.jpl` for every push. Pushing a new version (package.json + manifest) to `main` publishes it to npm and creates a GitHub release; this needs the repository secret `NPM_TOKEN`.

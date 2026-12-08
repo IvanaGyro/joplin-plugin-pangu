@@ -10,18 +10,18 @@ function render(md: string, settings: Record<string, unknown>, bodyOnly = false)
 }
 
 test('css normal: style on top-level blocks, text untouched', () => {
-	assert.equal(render('中文 abc', { renderMode: 'css', cssAutospace: 'normal', viewerLang: 'none' }), '<p style="text-autospace: normal;">中文 abc</p>');
+	assert.equal(render('中文 abc', { renderMode: 'css', cssAutospace: 'normal', autospaceLang: 'none' }), '<p style="text-autospace: normal;">中文 abc</p>');
 });
 
 test('viewer blocks get the same lang as the editor (Joplin UI language)', () => {
-	assert.equal(render('價格\\\\[$100', { renderMode: 'css', cssAutospace: 'normal', viewerLang: 'auto', joplinLocale: 'zh_TW' }), '<p style="text-autospace: normal;" lang="zh-TW">價格\\[$100</p>');
-	assert.equal(render('a', { renderMode: 'css', viewerLang: 'ja', joplinLocale: 'zh_TW' }), '<p style="text-autospace: normal;" lang="ja">a</p>');
-	assert.equal(render('a', { renderMode: 'css', viewerLang: 'none', joplinLocale: 'zh_TW' }), '<p style="text-autospace: normal;">a</p>');
-	assert.equal(render('a', { renderMode: 'css', viewerLang: 'x" onclick="y', joplinLocale: 'zh_TW' }), '<p style="text-autospace: normal;">a</p>');
+	assert.equal(render('價格\\\\[$100', { renderMode: 'css', cssAutospace: 'normal', autospaceLang: 'auto', joplinLocale: 'zh_TW' }), '<p style="text-autospace: normal;" lang="zh-TW">價格\\[$100</p>');
+	assert.equal(render('a', { renderMode: 'css', autospaceLang: 'ja', joplinLocale: 'zh_TW' }), '<p style="text-autospace: normal;" lang="ja">a</p>');
+	assert.equal(render('a', { renderMode: 'css', autospaceLang: 'none', joplinLocale: 'zh_TW' }), '<p style="text-autospace: normal;">a</p>');
+	assert.equal(render('a', { renderMode: 'css', autospaceLang: 'x" onclick="y', joplinLocale: 'zh_TW' }), '<p style="text-autospace: normal;">a</p>');
 });
 
 test('css replace in a Chinese block: spaces next to conditional characters are removed too', () => {
-	const zh = { renderMode: 'css', cssAutospace: 'replace', viewerLang: 'zh-TW' };
+	const zh = { renderMode: 'css', cssAutospace: 'replace', autospaceLang: 'zh-TW' };
 	const cases: [string, string][] = [
 		['價格 \\\\[$100', '價格\\[$100'], // `\` is C -> N in Chinese
 		['中文 @abc', '中文@abc'],
@@ -55,12 +55,12 @@ test('css replace (non-Chinese block): spaces between CJK and letters/digits are
 		['中文  \nabc', '中文<br>\nabc'],
 	];
 	for (const [md, html] of cases) {
-		assert.equal(render(md, { renderMode: 'css', cssAutospace: 'replace', viewerLang: 'none' }), `<p style="text-autospace: normal;">${html}</p>`, md);
+		assert.equal(render(md, { renderMode: 'css', cssAutospace: 'replace', autospaceLang: 'none' }), `<p style="text-autospace: normal;">${html}</p>`, md);
 	}
 });
 
 test('css replace: code blocks are left alone', () => {
-	assert.equal(render('```\n中文 abc\n```', { renderMode: 'css', cssAutospace: 'replace', viewerLang: 'zh-TW' }), '<pre><code>中文 abc\n</code></pre>');
+	assert.equal(render('```\n中文 abc\n```', { renderMode: 'css', cssAutospace: 'replace', autospaceLang: 'zh-TW' }), '<pre><code>中文 abc\n</code></pre>');
 });
 
 test('pangu mode inserts spaces outside of markup', () => {

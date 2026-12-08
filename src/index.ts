@@ -2,13 +2,16 @@ import joplin from 'api';
 import { ContentScriptType, MenuItemLocation, SettingItemType, ToolbarButtonLocation } from 'api/types';
 import { spaceMarkdown } from './lib/markdownSpacing';
 import { diffText } from './lib/textDiff';
-import { CSS_AUTOSPACE_OPTIONS, RenderMode, SECTION, VIEWER_LANG_OPTIONS } from './lib/settings';
+import { AUTOSPACE_LANG_OPTIONS, CSS_AUTOSPACE_OPTIONS, RenderMode, SECTION, resolveAutospaceLang } from './lib/settings';
+import { EditorAutospaceStyle } from './lib/editorStyle';
 
 const MARKDOWN_IT_SCRIPT_ID = 'panguSpacing.markdownIt';
 const CODEMIRROR_SCRIPT_ID = 'panguSpacing.codeMirror';
 // Must match the names registered in contentScripts/codeMirror.ts
 const GET_TEXT_COMMAND = 'panguSpacing.getText';
 const SET_TEXT_COMMAND = 'panguSpacing.setText';
+const SET_EDITOR_STYLE_COMMAND = 'panguSpacing.setEditorStyle';
+const GET_EDITOR_STYLE_MESSAGE = 'getEditorStyle';
 
 const APPLY_COMMAND = 'panguSpacing.applyToNote';
 
@@ -144,6 +147,26 @@ async function applyToCurrentNote() {
 }
 
 /* ------------------------------------------------------------------------ */
+/* text-autospace in the Markdown editor                                    */
+/* ------------------------------------------------------------------------ */
+
+async function editorStyle(): Promise<EditorAutospaceStyle> {
+	return {
+		enabled: (await joplin.settings.value('editorAutospace')) !== false,
+		lang: resolveAutospaceLang(await joplin.settings.value('autospaceLang'), await joplin.settings.value('joplinLocale')),
+	};
+}
+
+/** Sends the current style to the open Markdown editor (others ask for it when they open). */
+async function pushEditorStyle() {
+	try {
+		await joplin.commands.execute('editor.execCommand', { name: SET_EDITOR_STYLE_COMMAND, args: [await editorStyle()] });
+	} catch (error) {
+		// No Markdown editor open
+	}
+}
+
+/* ------------------------------------------------------------------------ */
 /* Registration                                                             */
 /* ------------------------------------------------------------------------ */
 
@@ -176,18 +199,26 @@ async function registerSettings() {
 			isEnum: true,
 			value: 'normal',
 			label: 'text-autospace 的值',
-			description: '預覽區顯示方式為 CSS 時使用。Chromium（Joplin 使用的瀏覽器核心）只支援 normal，不支援 replace，所以 replace 由外掛模擬：渲染時先移除中文與英文、數字之間原有的半形空白，再由 normal 加入較窄的自動間距，避免空白變成兩倍寬。只影響預覽，不會修改筆記。',
+			description: '預覽區顯示方式為 CSS 時使用。依 CSS 規範，單獨寫 replace 就等於「normal 的間距規則 + replace」（寫成 normal replace 反而是不合法的值）。Chromium（Joplin 使用的瀏覽器核心）只支援 normal，不支援 replace，所以 replace 由外掛模擬：渲染時先移除中文與英文、數字之間原有的半形空白，再由 normal 加入較窄的自動間距，避免空白變成兩倍寬。只影響預覽，不會修改筆記。',
 			options: CSS_AUTOSPACE_OPTIONS,
 		},
-		viewerLang: {
+		editorAutospace: {
+			section: SECTION,
+			public: true,
+			type: SettingItemType.Bool,
+			value: true,
+			label: 'Markdown 編輯器也使用 text-autospace: normal',
+			description: '編輯器只使用 normal，不模擬 replace：編輯時每個空白都要看得到，才分得出「中文 abc」（真的有空白）和「中文abc」（只有較窄的自動間距），游標也不會停在看不見的字元上。不會修改筆記。',
+		},
+		autospaceLang: {
 			section: SECTION,
 			public: true,
 			type: SettingItemType.String,
 			isEnum: true,
 			value: 'auto',
-			label: '預覽區的語言（lang）',
-			description: '預覽區顯示方式為 CSS 時使用。Chromium 依區塊的語言決定 \\ @ % & , . : ; ? 等符號旁要不要加間距（中文才加）。Markdown 編輯器使用 Joplin 介面語言，預覽區預設沒有語言，所以兩邊顯示會不同；選「跟隨 Joplin 介面語言」可讓兩邊一致。',
-			options: VIEWER_LANG_OPTIONS,
+			label: 'text-autospace 使用的語言（lang）',
+			description: '套用到預覽區（CSS 方式）與 Markdown 編輯器。Chromium 依區塊的語言決定 \\ @ % & , . : ; ? 等符號旁要不要加間距（中文才加），兩邊使用同一個語言，顯示才會一致。',
+			options: AUTOSPACE_LANG_OPTIONS,
 		},
 		joplinLocale: {
 			section: SECTION,
@@ -230,6 +261,13 @@ joplin.plugins.register({
 			CODEMIRROR_SCRIPT_ID,
 			'./contentScripts/codeMirror.js',
 		);
+		await joplin.contentScripts.onMessage(CODEMIRROR_SCRIPT_ID, async (message: { type?: string }) => {
+			if (message && message.type === GET_EDITOR_STYLE_MESSAGE) return editorStyle();
+			return null;
+		});
+		await joplin.settings.onChange(async (event: { keys: string[] }) => {
+			if (event.keys.some(key => ['editorAutospace', 'autospaceLang', 'joplinLocale'].includes(key))) await pushEditorStyle();
+		});
 
 		await joplin.commands.register({
 			name: APPLY_COMMAND,
