@@ -9,10 +9,10 @@ name: Build
 # bumping the version (`npm run updateVersion` adds 1 to the patch number;
 # for other bumps edit package.json and src/manifest.json) and merging to main.
 #
-# npm authentication: Trusted Publishing (OIDC, no secret) once it is set up
-# for the package on npmjs.com (workflow file: build.yml). Before that, i.e.
-# for the very first publish, the repository secret NPM_TOKEN (a short-lived
-# npm token); delete the secret afterwards. npm tries OIDC first.
+# npm authentication: Trusted Publishing (OIDC), no token or secret. It is
+# set up on npmjs.com in the package settings (Trusted Publisher → GitHub
+# Actions, workflow file: build.yml). Version 0.1.0 was published once with a
+# token, because a package must exist before a trusted publisher can be added.
 
 on:
   push:
@@ -132,15 +132,10 @@ jobs:
 
       # `npm publish` runs `prepare`, which builds publish/ again from this commit.
       # Trusted Publishing needs npm 11.5.1 or later (Node 22 comes with npm 10).
-      - name: Publish to npm
+      - name: Publish to npm (Trusted Publishing)
         if: steps.check.outputs.npm == 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           npm install -g npm@^11.5.1
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "No NPM_TOKEN secret: publishing with Trusted Publishing (OIDC) only."
-          fi
           npm ci
           npm publish --access public
 
