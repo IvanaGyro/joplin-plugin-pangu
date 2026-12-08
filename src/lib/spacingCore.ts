@@ -20,6 +20,8 @@ export interface Segment {
 	text: string;
 	/** For `opaque` segments: the character it behaves like at its edges. */
 	rep?: string;
+	/** For `opaque` segments: the character it behaves like at its right edge, when different from `rep`. */
+	repRight?: string;
 }
 
 export function spaceText(text: string): string {
@@ -47,7 +49,7 @@ export function needsSpaceBetween(a: string, b: string): boolean {
 }
 
 function edgeChar(seg: Segment, side: 'left' | 'right'): string {
-	if (seg.kind === 'opaque') return seg.rep ?? '';
+	if (seg.kind === 'opaque') return (side === 'right' && seg.repRight) || seg.rep || '';
 	return side === 'left' ? firstChar(seg.text) : lastChar(seg.text);
 }
 
@@ -62,7 +64,14 @@ export interface SpacingPlan {
  * Applies pangu to every `text` segment and works out where spaces must be
  * inserted at the boundaries between segments.
  */
-export function planSpacing(segments: Segment[]): SpacingPlan {
+/**
+ * - `full`: spaces may be inserted anywhere, outside of markup.
+ * - `noMarkup`: no space is inserted across markup (only between directly adjacent segments).
+ * - `textOnly`: only pangu inside text segments, nothing inserted between segments.
+ */
+export type SpacingLevel = 'full' | 'noMarkup' | 'textOnly';
+
+export function planSpacing(segments: Segment[], level: SpacingLevel = 'full'): SpacingPlan {
 	const segs: Segment[] = segments.map(s => (s.kind === 'text' ? { ...s, text: spaceText(s.text) } : { ...s }));
 	const insertBefore: number[] = [];
 
@@ -82,7 +91,7 @@ export function planSpacing(segments: Segment[]): SpacingPlan {
 		}
 		if (seg.kind === 'text' && seg.text === '') continue;
 
-		if (lastContent >= 0) {
+		if (lastContent >= 0 && level !== 'textOnly' && !(level === 'noMarkup' && markersSince.length)) {
 			const a = edgeChar(segs[lastContent], 'right');
 			const b = edgeChar(seg, 'left');
 			if (needsSpaceBetween(a, b)) {
@@ -100,8 +109,8 @@ export function planSpacing(segments: Segment[]): SpacingPlan {
 }
 
 /** Like planSpacing(), but returns the final list of segments with the spaces inserted. */
-export function spaceSegments(segments: Segment[]): Segment[] {
-	const { segments: segs, insertBefore } = planSpacing(segments);
+export function spaceSegments(segments: Segment[], level: SpacingLevel = 'full'): Segment[] {
+	const { segments: segs, insertBefore } = planSpacing(segments, level);
 	const result: Segment[] = [];
 	let k = 0;
 	for (let i = 0; i < segs.length; i++) {

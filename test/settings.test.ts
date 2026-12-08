@@ -1,15 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autospaceCssValue } from '../src/lib/settings';
+import { autospaceConfig } from '../src/lib/settings';
 
-test('presets', () => {
-	assert.equal(autospaceCssValue('normal', ''), 'normal');
-	assert.equal(autospaceCssValue('replace', ''), 'replace');
-	assert.equal(autospaceCssValue('ideograph-alpha ideograph-numeric punctuation replace', ''), 'ideograph-alpha ideograph-numeric punctuation replace');
+test('normal', () => {
+	assert.deepEqual(autospaceConfig('normal'), { css: 'normal', replace: false });
 });
 
-test('custom value is validated', () => {
-	assert.equal(autospaceCssValue('custom', ' Ideograph-Alpha   REPLACE '), 'ideograph-alpha replace');
-	assert.equal(autospaceCssValue('custom', 'normal; color: red'), '');
-	assert.equal(autospaceCssValue('custom', ''), '');
+test('replace is emulated on top of normal', () => {
+	assert.deepEqual(autospaceConfig('replace'), { css: 'normal', replace: true });
+});
+
+test('values saved by older versions fall back to normal', () => {
+	assert.deepEqual(autospaceConfig('ideograph-alpha ideograph-numeric punctuation replace'), { css: 'normal', replace: true });
+	assert.deepEqual(autospaceConfig('insert'), { css: 'normal', replace: false });
+	assert.deepEqual(autospaceConfig('custom'), { css: 'normal', replace: false });
+	assert.deepEqual(autospaceConfig(undefined), { css: 'normal', replace: false });
 });

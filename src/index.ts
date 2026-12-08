@@ -2,7 +2,7 @@ import joplin from 'api';
 import { ContentScriptType, MenuItemLocation, SettingItemType, ToolbarButtonLocation } from 'api/types';
 import { spaceMarkdown } from './lib/markdownSpacing';
 import { diffText } from './lib/textDiff';
-import { CSS_AUTOSPACE_PRESETS, RenderMode, SECTION } from './lib/settings';
+import { CSS_AUTOSPACE_OPTIONS, RenderMode, SECTION } from './lib/settings';
 
 const MARKDOWN_IT_SCRIPT_ID = 'panguSpacing.markdownIt';
 const CODEMIRROR_SCRIPT_ID = 'panguSpacing.codeMirror';
@@ -220,7 +220,7 @@ async function registerSettings() {
 			isEnum: true,
 			value: RenderMode.Css,
 			label: '預覽區顯示方式',
-			description: '只影響預覽（Viewer）的顯示，不會修改筆記內容。CSS 方式需要 Joplin 內建的瀏覽器支援 text-autospace（Chromium 140 以上）；若沒有效果，請改用「pangu.js」。變更後需重新渲染筆記（編輯一下筆記或重新開啟 Joplin）才會生效。',
+			description: '只影響預覽（Viewer）的顯示，不會修改筆記內容。CSS 方式需要 Chromium 140 以上（Joplin 3.x 新版內建）；若沒有效果，請改用「pangu.js」。變更後需重新渲染筆記（編輯一下筆記或重新開啟 Joplin）才會生效。',
 			options: {
 				[RenderMode.Off]: '關閉',
 				[RenderMode.Css]: 'CSS text-autospace（不插入字元，間距較窄）',
@@ -234,16 +234,8 @@ async function registerSettings() {
 			isEnum: true,
 			value: 'normal',
 			label: 'text-autospace 的值',
-			description: '預覽區顯示方式為 CSS 時使用。「replace」會把原本手動輸入的半形空白換成自動間距，避免空白變成兩倍寬。',
-			options: CSS_AUTOSPACE_PRESETS,
-		},
-		cssAutospaceCustom: {
-			section: SECTION,
-			public: true,
-			type: SettingItemType.String,
-			value: '',
-			label: '自訂 text-autospace 的值',
-			description: '當上方選擇「自訂」時使用，例如：ideograph-alpha replace。可用關鍵字：normal、auto、no-autospace、ideograph-alpha、ideograph-numeric、punctuation、insert、replace。',
+			description: '預覽區顯示方式為 CSS 時使用。Chromium（Joplin 使用的瀏覽器核心）只支援 normal，不支援 replace，所以 replace 由外掛模擬：渲染時先移除中文與英文、數字之間原有的半形空白，再由 normal 加入較窄的自動間距，避免空白變成兩倍寬。只影響預覽，不會修改筆記。',
+			options: CSS_AUTOSPACE_OPTIONS,
 		},
 		spaceAroundInlineCode: {
 			section: SECTION,

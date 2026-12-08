@@ -17,14 +17,21 @@
 
 「text-autospace 的值」可以選擇：
 
-- `normal`
-- `replace`：把原本手動輸入的半形空白換成自動間距，空白不會變成兩倍寬
-- `insert`、`ideograph-alpha`、`ideograph-numeric`、`ideograph-alpha ideograph-numeric punctuation`、`ideograph-alpha ideograph-numeric punctuation replace`、`auto`、`no-autospace`
-- 自訂：在「自訂 text-autospace 的值」輸入關鍵字組合，例如 `ideograph-alpha replace`（只接受合法的關鍵字）
+| 值 | 效果 |
+| --- | --- |
+| `normal` | 瀏覽器在中文與英文、數字之間自動加入約 1/8 字寬的間距；原本已經有半形空白的地方維持原樣 |
+| `replace` | 把中文與英文、數字之間原有的半形空白換成同樣的自動間距，不會出現「空白加間距」的過寬距離 |
+
+關於 `replace`：Chromium（Joplin 的瀏覽器核心）目前只實作了 `text-autospace` 的 `normal` 和 `no-autospace`。`replace`、`insert`、`ideograph-alpha` 等值都還沒有支援，`CSS.supports('text-autospace', 'replace')` 會回傳 `false`。所以 `replace` 由外掛模擬：
+
+1. 渲染時，移除中文（漢字、假名、注音、韓文）與字母、數字之間的半形空白（U+0020）。可以跨過粗體、連結、行內程式碼等標記，但不會跨過換行、HTML、圖片和數學式。
+2. 輸出 `text-autospace: normal`，由瀏覽器加入較窄的間距。
+
+會移除的空白，正好就是 Chromium 的 `normal` 會加入間距的地方。中文與符號、標點之間（例如 `價格 $100`、`中文 @abc`）瀏覽器不會加間距，所以這些空白會保留。我們在 Chromium 實測過，模擬的結果和手動刪掉空白後再用 `normal` 的寬度完全相同。
 
 注意：
 
-- `text-autospace` 要瀏覽器核心支援（Chromium 140 以上），各關鍵字的支援程度也不一樣。Joplin 內建的 Electron 版本太舊，或不支援某個值（例如 `replace`）時，瀏覽器會直接忽略這個值。沒有效果的話，請改用「pangu.js」。
+- `text-autospace` 需要 Chromium 140 以上，舊版 Joplin 沒有效果，這時請改用「pangu.js」。
 - 程式碼區塊不會加上 `text-autospace`。
 - Rich Text（所見即所得）編輯器不會套用預覽處理，因為它顯示的內容會被存回筆記。
 - Joplin 會快取渲染結果，改設定後要等筆記重新渲染才會生效：編輯一下筆記，或重新啟動 Joplin。
@@ -48,7 +55,7 @@
 
 ### 哪些內容不會被修改
 
-pangu 本身並不認得 Markdown 語法，例如它會把 `**粗體**` 改成 `** 粗體**`。所以本外掛會先剖析 Markdown，只把純文字交給 pangu，空白會加在語法標記外側：
+pangu 本身並不認得 Markdown 語法，例如它會把 `**粗體**` 改成 `** 粗體**`，讓粗體失效。所以本外掛自己剖析 Markdown（區塊結構與 CommonMark 的強調配對規則），只把純文字交給 pangu，空白會加在語法標記外側：
 
 | 原文 | 結果 |
 | --- | --- |
@@ -56,8 +63,27 @@ pangu 本身並不認得 Markdown 語法，例如它會把 `**粗體**` 改成 `
 | `看[link](http://a.com)說明` | `看 [link](http://a.com) 說明` |
 | `` 用`code`寫 `` | `` 用 `code` 寫 ``（可在設定中關閉） |
 | `看https://example.com/中文網址` | `看 https://example.com/中文網址` |
+| `中文__bold__中文` | 不變（CommonMark 中，夾在文字中間的 `_` 不是強調；加了空白反而會變成粗體） |
 
-完全不會修改的內容：front matter、圍欄與縮排程式碼區塊、`$$` 數學區塊、行內數學 `$…$`、行內程式碼、網址、連結與圖片位址、參考連結定義、HTML 標籤與 `<pre>`／`<script>`／`<style>`／HTML 註解區塊、跳脫字元、表格分隔線 `|`。
+完全不會修改的內容：front matter、圍欄與縮排程式碼區塊（包含清單裡的）、`$$` 數學區塊、行內數學、行內程式碼、網址、連結與圖片位址、參考連結定義、HTML 區塊（依 CommonMark 的七種 HTML block 規則判斷）與 HTML 標籤、跳脫字元、表格分隔線 `|`、沒有配對成功的 `*` `_` `~`。
+
+保守策略：有時候加入空白會改變 CommonMark 的強調配對，例如 `中*m**。*`，在 `*` 前加空白後，它就不能再當結尾符號。每一行處理完後都會重新剖析，確認語法結構沒有改變；有改變時會依序改用較保守的方式：不跨語法標記加空白 → 只處理純文字內部 → 這一行不修改。
+
+### 用 remark 驗證剖析器
+
+`test/remarkOracle.test.ts` 用 [unified](https://unifiedjs.com/) + `remark-parse`，搭配 `remark-gfm`、`remark-math`、`remark-frontmatter`，把處理前後的 Markdown 都解析成 MDAST，然後檢查三件事：
+
+1. **結構不變**：處理前後的 MDAST 節點結構完全相同。程式碼、行內程式碼、數學、網址、HTML 等內容必須一字不差，文字節點只能有空白上的差異。
+2. **空白完整**：中文與英文字母、數字相鄰時，中間一定要有空白，包括跨過粗體、連結，以及緊鄰行內程式碼、數學式的地方。
+3. **冪等**：處理兩次的結果和處理一次相同。
+
+測試案例包含約 40 個手寫案例，以及 3000 份隨機產生的文件。隨機文件混合了中英文、粗體、斜體、刪除線、連結、圖片、行內程式碼、數學、網址、HTML、跳脫字元、標題、清單、引用和表格。可以用環境變數增加數量或改用其他 seed：
+
+```bash
+ORACLE_DOCS=20000 ORACLE_SEED=7 npm test
+```
+
+開發過程中，這套測試找出並修正了：`_` 的單字內規則、CommonMark 的 rule of 3 與分段使用 delimiter、連結不可包含連結、HTML 區塊、清單內的縮排程式碼、GFM 網址的範圍、pangu 在未配對的 `*` 旁插入空白而產生清單等問題。目前以 10 個 seed、共 10 萬份隨機文件測試，只剩一種已知、刻意保留的差異：網址緊接在未閉合的 `[` 後面時（例如 `[http://e*測*`），GFM 不會把它當成網址，但本外掛仍然把像網址的文字整段保護起來，不做修改。
 
 ## 開發
 
@@ -84,5 +110,6 @@ npm run dist
 - `src/lib/tokenSpacing.ts`：處理 markdown-it token 的預覽邏輯
 - `src/lib/spacingCore.ts`：共用的 pangu 與語法邊界處理
 - `src/lib/textDiff.ts`：計算最小差異，讓游標位置不變
+- `test/oracle.ts`、`test/remarkOracle.test.ts`：以 remark 為基準驗證剖析器
 
 外掛骨架使用 [generator-joplin](https://github.com/laurent22/joplin/tree/dev/packages/generator-joplin)，說明見 `GENERATOR_DOC.md`。

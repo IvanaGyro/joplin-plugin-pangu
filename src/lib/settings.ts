@@ -8,33 +8,28 @@ export const RenderMode = {
 	Pangu: 'pangu',
 } as const;
 
-/** Presets for the CSS `text-autospace` property (CSS Text Module Level 4). */
-export const CSS_AUTOSPACE_PRESETS: Record<string, string> = {
-	'normal': 'normal',
-	'replace': 'replace（取代原有空白）',
-	'insert': 'insert（只在沒有空白處加入）',
-	'ideograph-alpha': 'ideograph-alpha（只處理漢字與英文字母）',
-	'ideograph-numeric': 'ideograph-numeric（只處理漢字與數字）',
-	'ideograph-alpha ideograph-numeric punctuation': 'ideograph-alpha ideograph-numeric punctuation',
-	'ideograph-alpha ideograph-numeric punctuation replace': 'ideograph-alpha ideograph-numeric punctuation replace',
-	'auto': 'auto（由瀏覽器決定）',
-	'no-autospace': 'no-autospace（關閉）',
-	'custom': '自訂（使用下方的自訂值）',
+/**
+ * Options for the CSS mode.
+ *
+ * Chromium (and so Joplin) only supports `text-autospace: normal` and
+ * `no-autospace`; `replace`, `insert`, `ideograph-alpha`... are not
+ * implemented by any browser engine Joplin uses. `replace` is therefore
+ * emulated by the plugin: existing spaces are removed while rendering and
+ * `normal` adds the gap.
+ */
+export const CSS_AUTOSPACE_OPTIONS: Record<string, string> = {
+	normal: 'normal（只在沒有空白的地方加入間距）',
+	replace: 'replace（把原有的半形空白換成自動間距）',
 };
 
-const ALLOWED_KEYWORDS = new Set([
-	'normal', 'auto', 'no-autospace',
-	'ideograph-alpha', 'ideograph-numeric', 'punctuation',
-	'insert', 'replace',
-]);
+export interface AutospaceConfig {
+	/** Value for the CSS property. */
+	css: string;
+	/** Whether existing spaces must be removed while rendering (emulated `replace`). */
+	replace: boolean;
+}
 
-/**
- * Returns the value to use for `text-autospace`, or '' when it is invalid.
- * Only known keywords are accepted so that the setting cannot inject CSS.
- */
-export function autospaceCssValue(preset: unknown, custom: unknown): string {
-	const raw = preset === 'custom' ? String(custom ?? '') : String(preset ?? 'normal');
-	const words = raw.trim().toLowerCase().split(/\s+/).filter(Boolean);
-	if (!words.length || words.some(w => !ALLOWED_KEYWORDS.has(w))) return '';
-	return words.join(' ');
+export function autospaceConfig(value: unknown): AutospaceConfig {
+	// Values saved by older versions (insert, ideograph-alpha...) fall back to normal.
+	return { css: 'normal', replace: String(value ?? '').split(/\s+/).includes('replace') };
 }

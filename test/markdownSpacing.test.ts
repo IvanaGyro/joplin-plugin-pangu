@@ -15,7 +15,7 @@ const cases: [string, string, string][] = [
 	['bare URL untouched', '看https://example.com/中文path網址', '看 https://example.com/中文path網址'],
 	['autolink', '看<https://example.com>說明', '看 <https://example.com> 說明'],
 	['inline math', '數學$x^2$公式', '數學 $x^2$ 公式'],
-	['price is not math', '價格$999。看到$100', '價格 $999。看到 $100'],
+	['price-like dollars are left alone', '價格$999。看到$100', '價格 $999。看到$100'],
 	['html tags are barriers', '<span>中文abc</span>中文', '<span>中文 abc</span>中文'],
 	['heading', '# 標題Title', '# 標題 Title'],
 	['list and task', '- [ ] 任務task', '- [ ] 任務 task'],

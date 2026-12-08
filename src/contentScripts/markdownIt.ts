@@ -1,8 +1,8 @@
 // Markdown-it content script: shows pangu spacing in the note viewer without
 // changing the note itself.
 
-import { spaceInlineChildren } from '../lib/tokenSpacing';
-import { autospaceCssValue } from '../lib/settings';
+import { removeAutospacedSpaces, spaceInlineChildren } from '../lib/tokenSpacing';
+import { autospaceConfig } from '../lib/settings';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- markdown-it objects */
 
@@ -26,12 +26,14 @@ export default (_context: { contentScriptId: string }) => {
 
 				const mode = setting('renderMode');
 				if (mode === 'css') {
-					const value = autospaceCssValue(setting('cssAutospace'), setting('cssAutospaceCustom'));
-					if (!value) return;
+					const config = autospaceConfig(setting('cssAutospace'));
 					for (const token of state.tokens) {
+						if (config.replace && token.type === 'inline' && token.children) {
+							removeAutospacedSpaces(token.children, { alpha: true, numeric: true });
+						}
 						if (token.level !== 0 || token.nesting !== 1 || BLOCK_SKIP.has(token.type)) continue;
 						const style = token.attrGet('style');
-						token.attrSet('style', `${style ? `${style.replace(/;?\s*$/, ';')} ` : ''}text-autospace: ${value};`);
+						token.attrSet('style', `${style ? `${style.replace(/;?\s*$/, ';')} ` : ''}text-autospace: ${config.css};`);
 					}
 				} else if (mode === 'pangu') {
 					const opts = { spaceAroundInlineCode: setting('spaceAroundInlineCode') !== false };
