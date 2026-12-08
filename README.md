@@ -135,10 +135,20 @@ ORACLE_DOCS=20000 ORACLE_SEED=7 npm test
 
 版本號沒變的 push 不會發布任何東西。
 
-### 第一次設定
+### npm 驗證
 
-1. 在 npmjs.com 建立一個可以發布的 access token（Granular Access Token，權限 Read and write；套件還不存在時，範圍要選 All packages，發布後可以改成只限 `joplin-plugin-pangu`）。若帳號有開兩步驟驗證，token 要勾選可略過 2FA。
-2. 在 GitHub repo 的 **Settings → Secrets and variables → Actions** 新增 repository secret，名稱 `NPM_TOKEN`，值為上面的 token。
+CI 支援兩種方式，npm 會先試 Trusted Publishing，失敗才用 token：
+
+- **Trusted Publishing（長期使用）**：GitHub Actions 用 OIDC 向 npm 證明身分，不需要任何 secret。但要在 npm 上「已經存在的套件」的設定頁才能設定，所以第一次發布不能用。
+- **`NPM_TOKEN`（只用在第一次發布）**：所以 token 可以設很短的期限。
+
+第一次發布的步驟：
+
+1. 在 npmjs.com 建立 Granular Access Token：權限 Read and write、範圍 All packages（套件還不存在）、期限選最短的（例如 1 天或 7 天）。若帳號有開兩步驟驗證，要勾選可略過 2FA。
+2. 在 GitHub repo 的 **Settings → Secrets and variables → Actions** 新增 repository secret `NPM_TOKEN`。
+3. 合併到 `main`，CI 會發布第一版。
+4. 到 npmjs.com 的套件 **Settings → Trusted Publisher** 選 GitHub Actions，填入 `IvanaGyro`、`joplin-plugin-pangu`、workflow `build.yml`（環境名稱留空）。設定後 2 天內要成功發布一次，否則設定會失效，要刪掉重建。
+5. 刪除 GitHub 的 `NPM_TOKEN` secret，並在 npmjs.com 撤銷那個 token。也可以在套件設定把 Publishing access 改成「Require two-factor authentication and disallow tokens」，之後只能從這個 workflow 發布。
 
 ### 發布新版本
 
@@ -191,4 +201,4 @@ Adds spaces between CJK (Chinese, Japanese, Korean) and Latin letters / digits, 
 
 **Write into the note.** The editor toolbar button (or *Tools → 盤古之白：替目前筆記加入空白*, `Ctrl+Alt+P`; the UI is in Traditional Chinese) adds the spaces to the note after a confirmation dialog. In the Markdown editor the change is a single edit, so Joplin's own undo (`Ctrl+Z`) reverts it. The Markdown syntax is respected: code, URLs, link destinations, math, HTML and front matter are never touched, and spaces go outside of emphasis and links (`中文**bold**` → `中文 **bold**`). The parser is validated against remark (unified + remark-parse, remark-gfm, remark-math) on hand-written cases and thousands of random documents.
 
-Build: `npm install`, `npm test`, `npm run dist` (creates `publish/*.jpl`). CI builds a downloadable `.jpl` for every push. Pushing a new version (package.json + manifest) to `main` publishes it to npm and creates a GitHub release; this needs the repository secret `NPM_TOKEN`.
+Build: `npm install`, `npm test`, `npm run dist` (creates `publish/*.jpl`). CI builds a downloadable `.jpl` for every push. Pushing a new version (package.json + manifest) to `main` publishes it to npm and creates a GitHub release; this uses npm Trusted Publishing (OIDC), with a short-lived `NPM_TOKEN` secret only for the very first publish.

@@ -9,8 +9,10 @@ name: Build
 # bumping the version (`npm run updateVersion` adds 1 to the patch number;
 # for other bumps edit package.json and src/manifest.json) and merging to main.
 #
-# Needs the repository secret NPM_TOKEN (an npm access token that can
-# publish joplin-plugin-pangu).
+# npm authentication: Trusted Publishing (OIDC, no secret) once it is set up
+# for the package on npmjs.com (workflow file: build.yml). Before that, i.e.
+# for the very first publish, the repository secret NPM_TOKEN (a short-lived
+# npm token); delete the secret afterwards. npm tries OIDC first.
 
 on:
   push:
@@ -83,6 +85,7 @@ jobs:
     concurrency: publish
     permissions:
       contents: write
+      id-token: write # npm Trusted Publishing (OIDC)
     env:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
@@ -128,14 +131,15 @@ jobs:
           path: publish
 
       # `npm publish` runs `prepare`, which builds publish/ again from this commit.
+      # Trusted Publishing needs npm 11.5.1 or later (Node 22 comes with npm 10).
       - name: Publish to npm
         if: steps.check.outputs.npm == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          npm install -g npm@^11.5.1
           if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::error::The repository secret NPM_TOKEN is not set (Settings → Secrets and variables → Actions)."
-            exit 1
+            echo "No NPM_TOKEN secret: publishing with Trusted Publishing (OIDC) only."
           fi
           npm ci
           npm publish --access public
