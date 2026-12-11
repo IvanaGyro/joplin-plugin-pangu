@@ -276,17 +276,8 @@ joplin.plugins.register({
 			execute: applyToCurrentNote,
 		});
 
-		// Mobile may not offer every UI entry point; a missing one must not stop the plugin from loading.
-		try {
-			await joplin.views.toolbarButtons.create('panguSpacingApplyButton', APPLY_COMMAND, ToolbarButtonLocation.EditorToolbar);
-		} catch (error) {
-			console.warn('pangu: toolbar button unavailable', error);
-		}
+		await joplin.views.toolbarButtons.create('panguSpacingApplyButton', APPLY_COMMAND, ToolbarButtonLocation.EditorToolbar);
 
-		try {
-			await joplin.views.menuItems.create('panguSpacingApplyMenuItem', APPLY_COMMAND, MenuItemLocation.Tools, { accelerator: 'CmdOrCtrl+Alt+P' });
-		} catch (error) {
-			console.warn('pangu: menu item unavailable', error);
-		}
+		await joplin.views.menuItems.create('panguSpacingApplyMenuItem', APPLY_COMMAND, MenuItemLocation.Tools, { accelerator: 'CmdOrCtrl+Alt+P' });
 	},
 });
